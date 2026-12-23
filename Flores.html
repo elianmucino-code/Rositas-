@@ -1,0 +1,606 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Un ramo para ti 🌹</title>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #10191a;
+  color: white;
+  font-family: Georgia, serif;
+  overflow: hidden;
+  height: 100vh;
+}
+
+#screen {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #10191a;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.overlay {
+  position: absolute;
+  bottom: 8%;
+  width: 100%;
+  text-align: center;
+  pointer-events: none;
+  padding: 15px;
+}
+
+#caption {
+  font-size: clamp(17px, 3vw, 25px);
+  color: #fff0e4;
+  text-shadow: 0 2px 12px #000;
+  opacity: 0;
+  transition: opacity 1s;
+}
+
+#ending {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: rgba(9,14,15,.82);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 25px;
+  animation: appear 2s ease;
+}
+
+#ending h1 {
+  font-size: clamp(30px, 6vw, 55px);
+  color: #f1c6ce;
+  font-weight: normal;
+  margin-bottom: 18px;
+}
+
+#ending p {
+  color: #e8d9d1;
+  font-size: 17px;
+  line-height: 1.7;
+  max-width: 400px;
+  margin-bottom: 30px;
+}
+
+button {
+  background: #9b4554;
+  color: white;
+  border: 1px solid #d99ca4;
+  padding: 13px 27px;
+  border-radius: 30px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: .3s;
+}
+
+button:hover {
+  background: #bd6574;
+  transform: scale(1.05);
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+</style>
+</head>
+
+<body>
+<div id="screen">
+  <canvas id="art" width="900" height="600"></canvas>
+
+  <div class="overlay">
+    <p id="caption"></p>
+  </div>
+
+  <div id="ending">
+    <h1>Para ti. ♡</h1>
+    <p>
+      Cada flor recorrió un largo camino
+      para llegar hasta ti.<br>
+      Y si pudiera elegir nuevamente,
+      volvería a escogerlas para ti.
+    </p>
+    <button onclick="restart()">Volver a verlo ↻</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById("art");
+const c = canvas.getContext("2d");
+const caption = document.getElementById("caption");
+const ending = document.getElementById("ending");
+
+const W = 900, H = 600;
+let start = 0;
+let finished = false;
+let particles = [];
+let stars = [];
+let scene = -1;
+
+const rand = (a,b) => Math.random()*(b-a)+a;
+const smooth = t => {
+  t=Math.max(0,Math.min(1,t));
+  return t*t*(3-2*t);
+};
+
+for(let i=0;i<130;i++){
+  stars.push({
+    x:rand(0,W),y:rand(0,H),
+    s:rand(.5,2),a:rand(.2,.8)
+  });
+}
+
+function rect(x,y,w,h,color){
+  c.fillStyle=color;
+  c.fillRect(x,y,w,h);
+}
+
+function circle(x,y,r,color){
+  c.fillStyle=color;
+  c.beginPath();
+  c.arc(x,y,r,0,Math.PI*2);
+  c.fill();
+}
+
+function line(x1,y1,x2,y2,color,width=2){
+  c.strokeStyle=color;
+  c.lineWidth=width;
+  c.lineCap="round";
+  c.beginPath();
+  c.moveTo(x1,y1);
+  c.lineTo(x2,y2);
+  c.stroke();
+}
+
+function background(sky,ground){
+  const g=c.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,sky);
+  g.addColorStop(1,ground);
+  rect(0,0,W,H,g);
+}
+
+function drawStars(t){
+  stars.forEach(p=>{
+    c.globalAlpha=p.a*(.7+.3*Math.sin(t*.002+p.x));
+    circle(p.x,p.y,p.s,"#fff5d9");
+  });
+  c.globalAlpha=1;
+}
+
+// Partículas decorativas
+function floatingParticles(t){
+  for(let i=0;i<35;i++){
+    let x=(i*83+t*.018)%W;
+    let y=(i*47+Math.sin(t*.001+i)*22)%H;
+    c.globalAlpha=.3+Math.sin(t*.002+i)*.2;
+    circle(x,y,1.5,"#ffe7bd");
+  }
+  c.globalAlpha=1;
+}
+
+// Flores estilizadas
+function flower(x,y,size,color="#d94d65",bloom=1){
+  c.save();
+  c.translate(x,y);
+  c.scale(bloom,bloom);
+
+  line(0,0,0,size*2.1,"#397b50",3);
+
+  // Hojas
+  c.fillStyle="#468d5a";
+  c.beginPath();
+  c.ellipse(-size*.5,size*.9,size*.45,size*.17,-.5,0,Math.PI*2);
+  c.fill();
+
+  c.beginPath();
+  c.ellipse(size*.5,size*1.3,size*.4,size*.16,.5,0,Math.PI*2);
+  c.fill();
+
+  for(let i=0;i<8;i++){
+    c.save();
+    c.rotate(i*Math.PI/4);
+    c.fillStyle=color;
+    c.beginPath();
+    c.ellipse(0,-size*.35,size*.27,size*.5,0,0,Math.PI*2);
+    c.fill();
+    c.restore();
+  }
+
+  circle(0,0,size*.22,"#efbd65");
+  c.restore();
+}
+
+// Personajes 2D
+function person(x,y,type="farmer",walking=false,t=0){
+  c.save();
+  c.translate(x,y);
+
+  const skin="#d99e77";
+  const swing=walking?Math.sin(t*.009)*9:0;
+
+  // Piernas
+  line(-9,0,-13+swing,-39,"#35404a",9);
+  line(9,0,13-swing,-39,"#35404a",9);
+
+  // Zapatos
+  line(-13+swing,-39,-22+swing,-37,"#252b30",9);
+  line(13-swing,-39,21-swing,-37,"#252b30",9);
+
+  // Cuerpo
+  let shirt=type==="farmer"?"#8caa70":
+            type==="florist"?"#c27f87":"#536d91";
+
+  rect(-19,-85,38,48,shirt);
+  circle(0,-96,16,skin);
+
+  // Brazos
+  line(-17,-78,-28+swing,-51,shirt,9);
+  line(17,-78,28-swing,-51,shirt,9);
+
+  // Cara
+  circle(-5,-98,1.7,"#302722");
+  circle(5,-98,1.7,"#302722");
+  line(-4,-89,4,-89,"#754b3e",1.5);
+
+  if(type==="farmer"){
+    // Sombrero
+    rect(-22,-119,44,6,"#c49b5e");
+    rect(-14,-137,28,20,"#d7b46f");
+  } else if(type==="florist"){
+    // Cabello
+    circle(0,-111,17,"#49302b");
+    circle(-13,-101,6,"#49302b");
+    circle(13,-101,6,"#49302b");
+  } else {
+    // Cabello
+    circle(-10,-111,8,"#3b2927");
+    circle(10,-111,8,"#3b2927");
+    rect(-12,-113,24,10,"#3b2927");
+  }
+
+  c.restore();
+}
+
+// Campo
+function field(t){
+  background("#a9c5b2","#718e69");
+
+  // Sol
+  circle(730,105,48,"#f4d99c");
+
+  // Montañas
+  c.fillStyle="#809b88";
+  c.beginPath();
+  c.moveTo(0,300);
+  c.lineTo(180,130);
+  c.lineTo(330,300);
+  c.lineTo(520,140);
+  c.lineTo(730,300);
+  c.lineTo(900,160);
+  c.lineTo(900,430);
+  c.lineTo(0,430);
+  c.fill();
+
+  rect(0,320,W,280,"#71935d");
+
+  // Filas de flores
+  for(let row=0;row<5;row++){
+    for(let i=0;i<20;i++){
+      let x=i*55+(row%2)*25;
+      let y=365+row*48+Math.sin(t*.002+i)*2;
+      let colors=["#d94d65","#f2c5d1","#f0b85e","#e9e0d0"];
+      flower(x,y,rand(8,12),colors[(i+row)%4]);
+    }
+  }
+
+  // Camino
+  c.fillStyle="#bca17b";
+  c.beginPath();
+  c.moveTo(350,600);
+  c.lineTo(455,365);
+  c.lineTo(520,365);
+  c.lineTo(650,600);
+  c.fill();
+
+  floatingParticles(t);
+}
+
+// Camioncito
+function truck(x,y){
+  c.save();
+  c.translate(x,y);
+
+  // Caja
+  rect(-75,-70,105,48,"#b87553");
+  rect(-72,-66,99,7,"#dca17b");
+
+  // Cabina
+  rect(30,-54,55,32,"#d8ae73");
+  c.fillStyle="#a5c9c7";
+  c.fillRect(40,-49,24,18);
+
+  // Ruedas
+  circle(-48,-18,15,"#252b30");
+  circle(55,-18,15,"#252b30");
+  circle(-48,-18,6,"#c4b8a0");
+  circle(55,-18,6,"#c4b8a0");
+
+  // Flores en la caja
+  flower(-35,-72,13);
+  flower(-5,-75,12);
+  flower(12,-70,11);
+
+  c.restore();
+}
+
+// Escena 1: campesino caminando
+function sceneOne(t){
+  field(t);
+
+  let x=90+(t/6500)*350;
+  person(x,450,"farmer",true,t);
+
+  // Canasta
+  rect(x+30,405,28,24,"#a47b4c");
+  line(x+30,405,x+58,405,"#e2bd82",3);
+}
+
+// Escena 2: recolección
+function sceneTwo(t){
+  field(t);
+  person(430,450,"farmer",false,t);
+
+  // Canasta
+  rect(485,420,65,38,"#a47b4c");
+
+  let amount=Math.min(5,Math.floor(t/800));
+  for(let i=0;i<amount;i++){
+    flower(495+i*10,417,10);
+  }
+
+  // Flor que recoge
+  if(t<3000){
+    let rise=smooth(t/1800);
+    flower(450,385-rise*30,16,"#d94d65",rise);
+  }
+}
+
+// Escena 3: viaje
+function sceneThree(t){
+  background("#a9c4c2","#c8aa7f");
+
+  // Carretera
+  rect(0,380,W,220,"#747b77");
+  rect(0,475,W,5,"#e5d9a8");
+
+  // Paisaje
+  circle(750,100,40,"#f1d49b");
+  for(let i=0;i<5;i++){
+    circle(i*210+60,340,65,"#78966c");
+    rect(i*210,340,120,80,"#78966c");
+  }
+
+  let x=-100+(t/6500)*1100;
+  truck(x,410);
+
+  floatingParticles(t);
+}
+
+// Escena 4: floristería
+function shop(){
+  background("#b3a397","#877d72");
+
+  rect(80,70,740,450,"#e4d2bd");
+  rect(80,70,740,65,"#795b52");
+  rect(105,155,300,220,"#a6c1b3");
+  rect(420,155,360,220,"#f1e2cf");
+
+  // Mostrador
+  rect(100,390,700,90,"#805b4a");
+  rect(100,390,700,13,"#bc9372");
+
+  // Estantes y flores
+  for(let i=0;i<7;i++){
+    flower(155+i*85,370,17,
+      ["#db5572","#e9c2d0","#f1b45d"][i%3]);
+  }
+}
+
+function sceneFour(t){
+  shop();
+  person(300,475,"florist",false,t);
+
+  // Ramo creciendo
+  let n=Math.min(7,Math.floor(t/700));
+  for(let i=0;i<n;i++){
+    flower(530+(i%4)*23,385-Math.floor(i/4)*22,
+      13,["#d94d65","#e9a5b3","#c94c62"][i%3]);
+  }
+
+  // Papel envolviendo
+  if(t>3500){
+    c.fillStyle="#e7c9a3";
+    c.beginPath();
+    c.moveTo(510,390);
+    c.lineTo(620,390);
+    c.lineTo(590,475);
+    c.lineTo(540,475);
+    c.fill();
+  }
+
+  // Listón
+  if(t>4700){
+    line(560,430,535,447,"#b44e60",5);
+    line(560,430,585,447,"#b44e60",5);
+    circle(560,430,6,"#a53d52");
+  }
+}
+
+// Escena 5: entrega
+function sceneFive(t){
+  background("#c4b8a6","#7e8d77");
+
+  // Tienda
+  rect(0,0,W,380,"#d5c4ae");
+  rect(60,70,780,290,"#eadbca");
+  rect(100,110,700,210,"#a4bcb1");
+
+  person(270,485,"florist",false,t);
+  person(650,485,"you",false,t);
+
+  // Ramo entre ambos
+  let grow=smooth(t/2500);
+  bouquet(450,425,grow);
+}
+
+// Escena 6: acercamiento
+function sceneSix(t){
+  background("#192b29","#101a1b");
+
+  // Luz detrás
+  const glow=c.createRadialGradient(450,300,30,450,300,350);
+  glow.addColorStop(0,"#566e50");
+  glow.addColorStop(1,"#101a1b");
+  rect(0,0,W,H,glow);
+
+  // Partículas brillantes
+  for(let i=0;i<75;i++){
+    let x=(i*73+t*.025)%W;
+    let y=(i*39+Math.sin(t*.001+i)*20)%H;
+    circle(x,y,rand(1,2),"#f5d6a4");
+  }
+
+  // Ramo creciendo en pantalla
+  bouquet(450,460,smooth(t/4000)*1.8);
+}
+
+// Ramo con papel
+function bouquet(x,y,scale=1){
+  c.save();
+  c.translate(x,y);
+  c.scale(scale,scale);
+
+  // Papel
+  c.fillStyle="#e4c8a7";
+  c.beginPath();
+  c.moveTo(-100,-55);
+  c.lineTo(100,-55);
+  c.lineTo(55,145);
+  c.lineTo(-55,145);
+  c.closePath();
+  c.fill();
+
+  // Tallos
+  for(let i=-3;i<=3;i++){
+    line(i*12,-60,i*5,130,"#447b4c",4);
+  }
+
+  // Flores
+  for(let i=0;i<7;i++){
+    let x1=(i-3)*30;
+    let y1=-95-Math.abs(i-3)*12;
+    flower(x1,y1,28,
+      ["#d74661","#ec8299","#c83e59"][i%3]);
+  }
+
+  // Moño
+  line(-30,40,-75,65,"#b84f61",10);
+  line(30,40,75,65,"#b84f61",10);
+  circle(0,40,11,"#a53c50");
+
+  c.restore();
+}
+
+// Control de escenas
+const scenes=[
+  {duration:6500,caption:"Todo comienza en un campo de flores."},
+  {duration:6000,caption:"Algunas flores son elegidas con mucho cuidado."},
+  {duration:6500,caption:"Un pequeño viaje comienza..."},
+  {duration:7000,caption:"En la florería, alguien prepara algo especial."},
+  {duration:6500,caption:"Y finalmente, el ramo llega a mis manos."},
+  {duration:8000,caption:"Porque hay flores que merecen llegar a alguien especial."}
+];
+
+const total=scenes.reduce((a,b)=>a+b.duration,0);
+
+function render(now){
+  if(!start) start=now;
+
+  if(finished){
+    requestAnimationFrame(render);
+    return;
+  }
+
+  const elapsed=now-start;
+
+  if(elapsed>=total){
+    finished=true;
+    ending.style.display="flex";
+    caption.style.opacity=0;
+    requestAnimationFrame(render);
+    return;
+  }
+
+  let acc=0;
+  let current=0;
+
+  for(let i=0;i<scenes.length;i++){
+    if(elapsed<acc+scenes[i].duration){
+      current=i;
+      break;
+    }
+    acc+=scenes[i].duration;
+  }
+
+  let local=elapsed-acc;
+
+  if(current!==scene){
+    scene=current;
+    caption.style.opacity=0;
+    setTimeout(()=>{
+      if(scene===current){
+        caption.textContent=scenes[current].caption;
+        caption.style.opacity=1;
+      }
+    },300);
+  }
+
+  if(current===0) sceneOne(local);
+  if(current===1) sceneTwo(local);
+  if(current===2) sceneThree(local);
+  if(current===3) sceneFour(local);
+  if(current===4) sceneFive(local);
+  if(current===5) sceneSix(local);
+
+  requestAnimationFrame(render);
+}
+
+function restart(){
+  start=performance.now();
+  finished=false;
+  scene=-1;
+  ending.style.display="none";
+  caption.style.opacity=0;
+}
+
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
